@@ -102,6 +102,7 @@ module.exports = {
       'expo-sharing',
       'expo-status-bar',
       './plugins/withNativeTorrentFileCopy',
+      '@bacons/apple-targets',
     ],
     extra: {
       router: {},

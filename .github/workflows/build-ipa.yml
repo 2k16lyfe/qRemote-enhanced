@@ -1,0 +1,46 @@
+name: Build unsigned IPA
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install JS dependencies
+        run: npm ci
+
+      # Separate bundle ID so it installs next to the App Store qRemote
+      - name: Set sideload bundle ID
+        run: sed -i '' "s/com\.qRemote\.app/com.qremote.sideload/g" app.config.js
+
+      - name: Generate native iOS project
+        run: npx expo prebuild -p ios --clean
+
+      - name: Build (unsigned)
+        run: |
+          WS=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WS" .xcworkspace)
+          xcodebuild -workspace "$WS" -scheme "$SCHEME" \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry qRemote-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qRemote-unsigned-ipa
+          path: qRemote-unsigned.ipa
